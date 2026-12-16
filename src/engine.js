@@ -111,6 +111,80 @@ export function evaluateCoalitionMK60(selectedParties, partiesList, totalValid =
   };
 }
 
+export function evaluateCoalitionImpact(selectedParties, partiesList, powerParties, totalValid = 503887) {
+  const base = evaluateCoalitionMK60(selectedParties, partiesList, totalValid);
+  const selectedSet = new Set(selectedParties);
+  const powerMap = Object.fromEntries(powerParties.map((p) => [p.party, p]));
+
+  const totalSelectedPower = selectedParties.reduce((s, name) => s + (powerMap[name]?.shapley_shubik_pct || 0), 0);
+  const vetoMK60List = [];
+  const vetoMajorityList = [];
+
+  const rows = powerParties.map((cp) => {
+    const pInfo = partiesList.find((x) => x.party === cp.party) || { votes: 0, pct: 0, seats: cp.seats, can_solo_mk60: false };
+    const inCoalition = selectedSet.has(cp.party);
+    let impactLabel = '';
+    let impactTone = 'neutral'; // 'veto' | 'safe' | 'unlock' | 'neutral'
+    let internalSeatPct = 0;
+    let internalPowerPct = 0;
+
+    if (inCoalition) {
+      internalSeatPct = base.seats > 0 ? Math.round((cp.seats / base.seats) * 1000) / 10 : 0;
+      internalPowerPct = totalSelectedPower > 0 ? Math.round((cp.shapley_shubik_pct / totalSelectedPower) * 1000) / 10 : 0;
+      const without = evaluateCoalitionMK60(selectedParties.filter((x) => x !== cp.party), partiesList, totalValid);
+      const breaksMK60 = base.eligible && !without.eligible;
+      const breaksMaj = base.seats >= 23 && without.seats < 23;
+      if (breaksMK60) {
+        vetoMK60List.push(cp.party);
+        impactLabel = `⚠ VETO TIKET MK 60! Jika keluar → ${without.votePct}% (gagal daftar)`;
+        impactTone = 'veto';
+      } else if (breaksMaj) {
+        vetoMajorityList.push(cp.party);
+        impactLabel = `⚠ VETO MAYORITAS DPRD! Keluar → turun ke ${without.seats}/45 kursi`;
+        impactTone = 'veto';
+      } else {
+        impactLabel = `✓ Anggota Koalisi (porsi internal ${internalSeatPct}% kursi · aman jika keluar)`;
+        impactTone = 'safe';
+      }
+    } else {
+      const withP = evaluateCoalitionMK60([...selectedParties, cp.party], partiesList, totalValid);
+      if (!base.eligible && withP.eligible) {
+        impactLabel = `★ REKRUT KUNCI: Loloskan Tiket MK 60 → ${withP.votePct}% (${withP.seats}k)`;
+        impactTone = 'unlock';
+      } else if (base.seats < 23 && withP.seats >= 23) {
+        impactLabel = `★ REKRUT KUNCI: Tembus Mayoritas DPRD → ${withP.seats}/45 kursi!`;
+        impactTone = 'unlock';
+      } else {
+        impactLabel = `+${cp.seats} kursi (+${pInfo.pct}% suara) → total jadi ${withP.seats}/45k`;
+        impactTone = 'neutral';
+      }
+    }
+
+    return {
+      ...cp,
+      pInfo,
+      inCoalition,
+      internalSeatPct,
+      internalPowerPct,
+      impactLabel,
+      impactTone,
+    };
+  });
+
+  const seatsToMajority = Math.max(0, 23 - base.seats);
+  const votesToMK60 = Math.max(0, base.thresholdVotes - base.votes);
+
+  return {
+    base,
+    rows,
+    vetoMK60List,
+    vetoMajorityList,
+    seatsToMajority,
+    votesToMK60,
+    totalSelectedPower: Math.round(totalSelectedPower * 10) / 10,
+  };
+}
+
 export function solveColonelBlotto(districts, myAlloc, opponentStrategy = 'incumbent_defense', custom = {}) {
   const r = custom.contestExponent ?? 0.72;
   const sgRatio = custom.swingGolputRatio ?? 0.50; // 0 = pure swing, 1 = pure golput focus
@@ -241,6 +315,12 @@ export function simulateSpatialPolicy(districts, platform, awareness = 68, incGa
   const spatialBeta = custom.spatialBeta ?? 2.2;
   const awarenessBeta = custom.awarenessBeta ?? 0.65;
   const mults = custom.issueMults || { banjir: 1, pangan: 1, pasar_parkir: 1, dana_rt: 1, umkm_kerja: 1 };
+  const domicileType = custom.domicileType || 'asli_malang';
+  const homeDistrictId = custom.homeDistrictId || 'lowokwaru';
+  const budgetEfficiency = custom.budgetEfficiency ?? 1.0;
+
+  // Traditional grassroots sensitivity to "Putra Daerah" vs "Orang Luar" (Kedungkandang/Sukun highest)
+  const localismWeight = { kedungkandang: 1.25, sukun: 1.15, blimbing: 0.9, klojen: 0.75, lowokwaru: 0.55 };
 
   let totCand = 0;
   let totInc = 0;
@@ -260,9 +340,33 @@ export function simulateSpatialPolicy(districts, platform, awareness = 68, incGa
       distC += w * Math.pow((d.issue_ideal[k] - (platform[k] ?? 50)) / 100, 2);
       distI += w * Math.pow((d.issue_ideal[k] - incPos[k]) / 100, 2);
     }
+
+    // Domicile / Putra Daerah (Friends-and-Neighbors Voting, V.O. Key 1949)
+    let domicileBonus = 0;
+    let domicileTag = 'Netral';
+    const lw = localismWeight[d.id] ?? 1.0;
+    if (domicileType === 'asli_malang') {
+      if (d.id === homeDistrictId) {
+        domicileBonus = 0.16 * lw;
+        domicileTag = 'Basis Asal (+Putra Daerah)';
+      } else {
+        domicileBonus = 0.02;
+        domicileTag = 'Arek Malang';
+      }
+    } else if (domicileType === 'malang_raya') {
+      domicileBonus = -0.015 * lw;
+      domicileTag = 'Malang Raya';
+    } else if (domicileType === 'jatim_luar') {
+      domicileBonus = -0.065 * lw;
+      domicileTag = lw >= 1.1 ? 'Waspada Isu Orang Luar' : 'Pendatang Jatim';
+    } else {
+      domicileBonus = -0.11 * lw;
+      domicileTag = lw >= 1.1 ? 'Penalti "Calon Parasut"' : 'Pendatang Nasional';
+    }
+
     const retro = d.incumbent_vulnerability * 0.32 * incGap;
     const awareBoost = ((awareness - 55) / 100) * awarenessBeta;
-    const uC = -spatialBeta * distC + awareBoost + 0.15;
+    const uC = -spatialBeta * distC + awareBoost + 0.15 + domicileBonus;
     const uI = -spatialBeta * distI + 0.28 - retro;
     const expC = Math.exp(Math.max(-5, Math.min(5, uC * 2.4)));
     const expI = Math.exp(Math.max(-5, Math.min(5, uI * 2.4)));
@@ -270,7 +374,7 @@ export function simulateSpatialPolicy(districts, platform, awareness = 68, incGa
 
     const resonance = Math.max(0, 1 - Math.sqrt(distC));
     const golputPool = d.dpt * (1 - d.turnout_2024);
-    const mobilized = Math.round(golputPool * 0.14 * resonance * (awareness / 100));
+    const mobilized = Math.round(golputPool * 0.14 * resonance * (awareness / 100) * budgetEfficiency);
     const baseActive = Math.round(d.dpt * d.turnout_2024);
     const cVotes = Math.round(baseActive * pC + mobilized * 0.72);
     const iVotes = Math.round(baseActive * (1 - pC) + mobilized * 0.28);
@@ -286,6 +390,8 @@ export function simulateSpatialPolicy(districts, platform, awareness = 68, incGa
       candVotes: cVotes,
       incVotes: iVotes,
       golputMobilized: mobilized,
+      domicileTag,
+      isHomeDistrict: domicileType === 'asli_malang' && d.id === homeDistrictId,
     };
   });
 
@@ -293,6 +399,17 @@ export function simulateSpatialPolicy(districts, platform, awareness = 68, incGa
 
   // Build real-time diagnostic explanations whenever weights deviate from baseline
   const notes = [];
+  if (domicileType === 'asli_malang') {
+    const homeName = districts.find((x) => x.id === homeDistrictId)?.name || homeDistrictId;
+    notes.push(`Efek Putra Daerah (Friends-and-Neighbors Voting): Domisili asli Kec. ${homeName} memberi dorongan loyalitas & kepercayaan akar rumput di ${homeName}, namun Anda tetap harus membangun mesin di 4 kecamatan lainnya.`);
+  } else if (domicileType === 'jatim_luar' || domicileType === 'nasional') {
+    notes.push(`Efek Non-Putra Daerah (${domicileType === 'nasional' ? 'Nasional/Luar Jatim' : 'Luar Malang Raya'}): Terjadi penalti skeptisisme "orang luar" paling kuat di Kedungkandang & Sukun, sementara Lowokwaru & Klojen jauh lebih terbuka pada kandidat berbasis gagasan.`);
+  }
+  if (budgetEfficiency < 0.94) {
+    notes.push(`Keterbatasan Modal Finansial: Mobilisasi Golput & jangkauan darat lebih konservatif — fokuskan seluruh amunisi pada isu berdaya ungkit tinggi & organik digital.`);
+  } else if (budgetEfficiency > 1.04) {
+    notes.push(`Dukungan Modal Finansial Kuat: Kapasitas konversi Golput dan penetrasi darat meningkat (+${Math.round((budgetEfficiency - 1) * 100)}% efektivitas mobilisasi).`);
+  }
   if (incGap > 1.15) {
     notes.push(`Bobot Retrospective Fiorina diperbesar (${incGap.toFixed(2)}×): pemilih menghukum petahana lebih keras atas lonjakan 298 titik banjir & belanja modal 8,54% — Lowokwaru & Blimbing berbalik signifikan ke penantang.`);
   } else if (incGap < 0.85) {
@@ -315,9 +432,6 @@ export function simulateSpatialPolicy(districts, platform, awareness = 68, incGa
   }
   if (lowered.length) {
     notes.push(`Prioritas Isu Diturunkan: ${lowered.join(', ')} — mengecilkan sensitivitas pemilih pada topik tersebut.`);
-  }
-  if (!notes.length) {
-    notes.push('Model menggunakan kalibrasi empiris standar Kota Malang (Downs β=2.2, Fiorina γ=1.0, Awareness=0.65, bobot isu 1.0×). Geser bobot di atas untuk melihat skenario sensitivitas & penjelasannya.');
   }
 
   return {

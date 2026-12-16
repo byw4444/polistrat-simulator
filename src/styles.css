@@ -1113,9 +1113,336 @@ select, input[type='text'], input[type='number'], textarea {
   font-size: 12px;
 }
 
+/* Thematic Visual Icon Badges (Personas, Promises, Flagships) */
+.visual-icon-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  flex-shrink: 0;
+  padding: 6px;
+}
+
+.visual-icon-badge svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+[data-theme='dark'] .visual-icon-badge {
+  filter: brightness(0.95);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+/* Campaign Finance Benchmark Bars */
+.finance-bar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.finance-bar-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) 82px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.finance-bar-track {
+  height: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.finance-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  transition: width 0.2s ease;
+}
+
+/* Theory Intro & 0-100 Scale Legend */
+.theory-intro-box {
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--civic-navy);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.theory-intro-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.theory-intro-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+}
+
+.scale-legend {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  margin-top: 2px;
+  gap: 6px;
+}
+
+.scale-guide-pill {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 9px 11px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--badge-navy-bg);
+  border: 1px solid var(--badge-navy-border);
+  font-size: 11.5px;
+}
+
+/* Table Column Hover Tooltips (Framework 4 & others) */
+.th-tip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: help;
+  border-bottom: 1px dotted var(--ink-muted);
+}
+
+.th-tip-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--badge-navy-bg);
+  color: var(--civic-navy);
+  font-size: 9.5px;
+  font-weight: 700;
+  font-style: normal;
+  flex-shrink: 0;
+}
+
+.th-tip-box {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 265px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  font-size: 11.5px;
+  font-weight: 400;
+  line-height: 1.45;
+  text-transform: none;
+  letter-spacing: 0;
+  white-space: normal;
+  z-index: 80;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease;
+}
+
+.th-tip.tip-left .th-tip-box {
+  left: 0;
+  transform: none;
+}
+
+.th-tip.tip-right .th-tip-box {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+.th-tip:hover .th-tip-box,
+.th-tip:focus .th-tip-box,
+.th-tip:focus-within .th-tip-box {
+  opacity: 1;
+}
+
+/* Desktop: allow upward hover tooltips to escape cleanly without vertical clip */
+.table-wrap-tips {
+  overflow: visible;
+  padding-bottom: 6px;
+}
+
+@media (max-width: 1120px) {
+  .table-wrap-tips {
+    overflow-x: auto;
+  }
+}
+
+/* Coalition Table Dynamic Row States */
+tr.coal-row-selected {
+  background: var(--civic-emerald-soft);
+}
+
+tr.coal-row-veto {
+  background: var(--signal-crimson-soft);
+}
+
+tr.coal-row-unlock {
+  background: var(--civic-amber-soft);
+}
+
+/* Bottom 4-Framework Reference Section */
+.framework-guide-section {
+  margin-top: 26px;
+  padding-top: 20px;
+  border-top: 2px solid var(--border);
+}
+
+.framework-guide-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.framework-guide-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 4px solid var(--fw-accent, var(--civic-navy));
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.framework-guide-card h3 {
+  margin: 2px 0 0;
+  font-family: var(--font-serif);
+  font-size: 16.5px;
+  color: var(--civic-navy);
+}
+
+.fw-meta-block {
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 7px 9px;
+  border-radius: 6px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+}
+
+.fw-meta-block strong {
+  color: var(--civic-navy);
+}
+
+/* Executive Report Modal */
+.report-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(8, 15, 25, 0.72);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.report-modal {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+  max-width: 960px;
+  width: 100%;
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.report-toolbar {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-subtle);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.report-sheet {
+  padding: 22px 26px;
+  overflow-y: auto;
+  color: var(--ink);
+}
+
+.report-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+  border-bottom: 2px solid var(--civic-navy);
+}
+
+.report-sec {
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.report-sec h3 {
+  margin: 0 0 8px;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  color: var(--civic-navy);
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  #printableReportSheet,
+  #printableReportSheet * {
+    visibility: visible !important;
+  }
+  #printableReportSheet {
+    position: fixed;
+    inset: 0;
+    background: #ffffff !important;
+    color: #111827 !important;
+    padding: 16px !important;
+    overflow: visible !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
+
 @media (max-width: 980px) {
-  .grid-2, .grid-equal, .grid-3, .choice-grid, .wizard-stepper, .guide-steps {
+  .grid-2, .grid-equal, .grid-3, .choice-grid, .wizard-stepper, .guide-steps, .framework-guide-grid, .theory-intro-grid, .scale-guide-pill {
     grid-template-columns: 1fr;
+  }
+  .finance-bar-row {
+    grid-template-columns: 1fr;
+    gap: 4px;
   }
   .highlight-grid {
     grid-template-columns: 1fr;

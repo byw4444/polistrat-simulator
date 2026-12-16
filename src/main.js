@@ -1,7 +1,16 @@
 import './styles.css';
 import BUNDLE from './data/bootstrap_malang.json';
 import { solveColonelBlotto } from './engine.js';
-import { renderWizardTab, derivePlatformFromAssessment } from './tab_wizard.js';
+import {
+  renderWizardTab,
+  derivePlatformFromAssessment,
+  computeWizardResults,
+} from './tab_wizard.js';
+import { FRAMEWORK_GUIDES } from './sim_metadata.js';
+import {
+  renderExecutiveReportModal,
+  buildMarkdownReport,
+} from './report_generator.js';
 
 export const DASHBOARD_APP_URL = 'https://byw4444.github.io/polistrat-malang/';
 
@@ -27,6 +36,12 @@ const state = {
   wizSubmitted: false,
   wizRole: 'cawali',
   wizPersona: 'ekonom',
+  // New: Asal Domisili & Kecamatan Asal + Modal Finansial
+  domicileType: 'asli_malang',
+  homeDistrictId: 'lowokwaru',
+  budgetPilkadaBn: 3.0,
+  budgetPilegJuta: 450,
+  // Promises & Strategy
   wizPromises: ['pr_banjir', 'pr_pangan', 'pr_umkm'],
   wizFlagship: 'fl_drainase',
   wizResourceStyle: 'battleground',
@@ -38,6 +53,8 @@ const state = {
   awarenessBeta: DEFAULT_WEIGHTS.awarenessBeta,
   issueMults: { ...DEFAULT_WEIGHTS.issueMults },
   showShareCard: false,
+  showReportModal: false,
+  reportCopied: false,
   blotto: { klojen: 14, blimbing: 26, kedungkandang: 16, sukun: 16, lowokwaru: 28 },
   oppStrat: 'incumbent_defense',
   contestExponent: DEFAULT_WEIGHTS.contestExponent,
@@ -53,28 +70,36 @@ const state = {
   pilegRivalStrength: DEFAULT_WEIGHTS.pilegRivalStrength,
 };
 
-function renderFrameworkStrip() {
+/**
+ * 4 Comprehensive Framework Reference Boxes — Positioned at the BOTTOM of the Simulator workspace.
+ */
+function renderBottomFrameworkGuides() {
   return `
-    <section class="kpi-strip">
-      <div class="kpi-card">
-        <div class="kpi-label">Framework 1 · Signaling Game</div>
-        <div class="kpi-value" style="font-size:17px;">Spence &amp; Crawford-Sobel</div>
-        <div class="kpi-foot">Audit kredibilitas janji vs APBD Modal Rp 224 M</div>
+    <section class="framework-guide-section" aria-label="Ensiklopedia 4 Framework Ilmiah Game Theory">
+      <div style="margin-bottom:14px;">
+        <div class="kpi-label" style="color:var(--civic-emerald);">LANDASAN KEILMUAN &amp; METODOLOGI SIMULATOR</div>
+        <h2 class="serif" style="margin:3px 0 4px;font-size:21px;color:var(--civic-navy);">
+          Penjelasan Lengkap 4 Framework Game Theory yang Digunakan
+        </h2>
+        <p style="margin:0;font-size:12.5px;color:var(--ink-secondary);">
+          Pelajari maksud, tujuan, indikator utama, dan dampak strategis dari masing-masing kerangka ilmu politik &amp; ekonomi yang menggerakkan hasil simulasi Anda di atas.
+        </p>
       </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Framework 2 · Spatial &amp; Retro</div>
-        <div class="kpi-value" style="font-size:17px;">Downs (1957) &amp; Fiorina</div>
-        <div class="kpi-foot">Bobot kustom β, γ &amp; konversi Golput 35,36%</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Framework 3 · Alokasi Logistik</div>
-        <div class="kpi-value" style="font-size:17px;">Colonel Blotto &amp; Nash</div>
-        <div class="kpi-foot">Tullock CSF &amp; Nash Best Response 5 Kecamatan</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Framework 4 · Koalisi &amp; Kursi</div>
-        <div class="kpi-value" style="font-size:17px;">Shapley-Shubik / Sainte-Laguë</div>
-        <div class="kpi-foot">MK No. 60/2024 (7,5%) · Exact 45/45 kursi DPRD</div>
+
+      <div class="framework-guide-grid">
+        ${FRAMEWORK_GUIDES.map(
+          (fw) => `<article class="framework-guide-card" style="--fw-accent:${fw.accent};">
+            <div>
+              <span class="badge badge-navy">${fw.num}</span>
+              <span style="font-size:11px;color:var(--ink-muted);margin-left:6px;">${fw.authors}</span>
+              <h3>${fw.title}</h3>
+            </div>
+            <div class="fw-meta-block"><strong>Maksud &amp; Konsep Teori:</strong> ${fw.maksud}</div>
+            <div class="fw-meta-block"><strong>Tujuan &amp; Digunakan Untuk:</strong> ${fw.tujuan}</div>
+            <div class="fw-meta-block"><strong>Indikator Kunci:</strong> ${fw.indikator}</div>
+            <div class="fw-meta-block"><strong>Dampak Strategis:</strong> ${fw.dampak}</div>
+          </article>`
+        ).join('')}
       </div>
     </section>
   `;
@@ -83,6 +108,9 @@ function renderFrameworkStrip() {
 function renderApp() {
   document.documentElement.setAttribute('data-theme', state.theme);
   const app = document.getElementById('app');
+  const reportHtml = state.showReportModal
+    ? renderExecutiveReportModal(BUNDLE, state, computeWizardResults(BUNDLE, state))
+    : '';
 
   app.innerHTML = `
     <header class="topbar">
@@ -104,10 +132,11 @@ function renderApp() {
     </header>
 
     <main class="workspace">
-      ${renderFrameworkStrip()}
       ${renderWizardTab(BUNDLE, state)}
 
-      <footer style="margin-top:24px;padding:16px 20px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
+      ${renderBottomFrameworkGuides()}
+
+      <footer style="margin-top:22px;padding:16px 20px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
         <div style="font-size:12.5px;color:var(--ink-secondary);">
           <strong>Butuh data mentah lapangan untuk memvalidasi hasil simulasi Anda?</strong>
           Jelajahi Peta 57 Kelurahan &amp; RW/RT, Audit LKPJ/APBD &amp; Pasar, Sosmed 7-Kanal/SNA, Profil KOL berlogo partai resmi, dan 6 Tema Debate Warbook di Dashboard utama.
@@ -117,6 +146,8 @@ function renderApp() {
         </a>
       </footer>
     </main>
+
+    ${reportHtml}
   `;
 
   bindEvents();
@@ -160,6 +191,25 @@ function bindEvents() {
   document.querySelectorAll('[data-wiz-persona]').forEach((btn) => {
     btn.onclick = () => { state.wizPersona = btn.dataset.wizPersona; renderApp(); };
   });
+
+  // Step 2: Domicile ("Putra Daerah") & Home Kecamatan + Financial Capital Slider
+  document.querySelectorAll('[data-domicile-type]').forEach((btn) => {
+    btn.onclick = () => { state.domicileType = btn.dataset.domicileType; renderApp(); };
+  });
+  document.querySelectorAll('[data-home-dist]').forEach((btn) => {
+    btn.onclick = () => { state.homeDistrictId = btn.dataset.homeDist; renderApp(); };
+  });
+  const budgetSlider = document.getElementById('budgetSlider');
+  if (budgetSlider) {
+    budgetSlider.oninput = (e) => {
+      const val = Number(e.target.value);
+      const roleObj = BUNDLE.wizard_config.roles.find((r) => r.id === state.wizRole) || BUNDLE.wizard_config.roles[0];
+      if (roleObj.mode === 'pileg') state.budgetPilegJuta = val;
+      else state.budgetPilkadaBn = val;
+      renderApp();
+    };
+  }
+
   const wizAw = document.getElementById('wizAwSlider');
   if (wizAw) wizAw.oninput = (e) => { state.awareness = Number(e.target.value); renderApp(); };
   document.querySelectorAll('[data-wiz-promise]').forEach((btn) => {
@@ -264,6 +314,64 @@ function bindEvents() {
   const plTurn = document.getElementById('pl_turnout'); if (plTurn) plTurn.oninput = (e) => { state.pilegTurnoutScale = Number(e.target.value); renderApp(); };
   const plRiv = document.getElementById('pl_rival'); if (plRiv) plRiv.oninput = (e) => { state.pilegRivalStrength = Number(e.target.value); renderApp(); };
   const plCoat = document.getElementById('pl_coattail'); if (plCoat) plCoat.oninput = (e) => { state.pilegCoattail = Number(e.target.value); renderApp(); };
+
+  // =========================================================================
+  // EXECUTIVE REPORT MODAL (OPEN, CLOSE, PRINT/PDF, DOWNLOAD .MD, COPY)
+  // =========================================================================
+  const openReport = () => {
+    state.showReportModal = true;
+    state.reportCopied = false;
+    renderApp();
+  };
+  const rTop = document.getElementById('openReportBtnTop'); if (rTop) rTop.onclick = openReport;
+  const rBot = document.getElementById('openReportBtnBottom'); if (rBot) rBot.onclick = openReport;
+
+  const closeReport = () => {
+    state.showReportModal = false;
+    state.reportCopied = false;
+    renderApp();
+  };
+  const cRep = document.getElementById('closeReportModalBtn'); if (cRep) cRep.onclick = closeReport;
+  const repBackdrop = document.getElementById('reportModalBackdrop');
+  if (repBackdrop) repBackdrop.onclick = (e) => { if (e.target === repBackdrop) closeReport(); };
+
+  const printBtn = document.getElementById('printReportBtn');
+  if (printBtn) printBtn.onclick = () => { window.print(); };
+
+  const dlBtn = document.getElementById('downloadMdReportBtn');
+  if (dlBtn) {
+    dlBtn.onclick = () => {
+      const md = buildMarkdownReport(BUNDLE, state, computeWizardResults(BUNDLE, state));
+      const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `PoliStrat_Report_KotaMalang_${state.wizRole}.md`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+  }
+
+  const copyBtn = document.getElementById('copyReportBtn');
+  if (copyBtn) {
+    copyBtn.onclick = async () => {
+      const md = buildMarkdownReport(BUNDLE, state, computeWizardResults(BUNDLE, state));
+      try {
+        await navigator.clipboard.writeText(md);
+      } catch (_) {
+        const ta = document.createElement('textarea');
+        ta.value = md;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (_e) {}
+        ta.remove();
+      }
+      state.reportCopied = true;
+      renderApp();
+    };
+  }
 }
 
 renderApp();
